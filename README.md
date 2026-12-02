@@ -21,8 +21,9 @@
   - 启动脚本 [umi-ocr.sh](umi-ocr.sh) 自动隔离宿主系统 Python 与麒麟 UKUI Qt5 环境变量，**无需 apt / pip 即可运行**。
 - **Linux / 银河麒麟实机体验修复**：
   - 修复截图时主窗口隐藏后，因 Qt6 `transientParent` 指向已隐藏主窗导致麒麟 UKUI-KWin 窗口管理器抑制截图覆盖层弹出的问题（改为独立 `transientParent: null` + X11 `BypassWindowManagerHint` + 事件循环派发等待）。
+  - 修复 Qt6 `MultiEffect` 圆角遮罩层级问题，确保各功能页二级菜单（「设置 / 记录 / 生成」）、弹窗、表格与进度条在 OpenGL 和软件渲染下均正常显示。
   - 入口改用 `QApplication`，修复 Linux 系统托盘图标与右键菜单不可用的问题，并支持麒麟 UKUI 托盘单击唤起主窗。
-  - 修复原版 Linux 下 `os.startfile` 报错（改用 `xdg-open`）、`file:///` 路径丢失根斜杠 `/`、ARM64 CPU 信息获取、XDG 开机自启快捷方式及新版 PyMuPDF `insert_text(..., fontsize=...)` 兼容问题。
+  - 修复原版 Linux 下 `os.startfile` 报错（改用 `xdg-open`）、`file:///` 路径丢失根斜杠 `/`、ARM64 CPU 信息获取、XDG 开机自启快捷方式；升级至 `PyMuPDF 1.26.7` 并为双层 PDF 导出增加损坏 `xref` 自动修复与干净容器重建兜底（解决扫描件/公文 PDF 导出报 `code=7: cannot find object in xref` 的问题）。
 
 ---
 
