@@ -2,6 +2,7 @@
 # https://github.com/pymupdf/PyMuPDF/discussions/2299
 
 import os
+import re
 import fitz  # PyMuPDF
 
 from umi_log import logger
@@ -90,7 +91,10 @@ class OutputPdfLayered(Output):
             return  # 忽略空白
 
         page = self.pdf[pno]  # 当前页对象
-        page.clean_contents()  # 内容流清理、语法更正，减少错误
+        try:
+            page.clean_contents()  # 内容流清理、语法更正，减少错误
+        except Exception:
+            logger.warning(f"第 {pno + 1} 页 clean_contents 失败，跳过清理。", exc_info=True)
         protation = page.rotation  # 获取页面旋转角度
         isInsertFont = False  # 当前是否进行过字体注入
         # 插入文本，用shape.insert_text（可编辑）或page.insert_text（不可编辑）
@@ -138,32 +142,126 @@ class OutputPdfLayered(Output):
             # 无嵌入字体，则直接保存，不压缩
             self.save(self.pdf, self.outputPath)
 
+    def _sanitize_broken_xrefs(self, pdf, err_msg=""):
+        """修复损坏或悬空的 PDF xref 对象（兼容非标准 PDF 与 PyMuPDF 1.25.x #4423）"""
+        fixed = 0
+        xref_len = pdf.xref_length()
+        for x in range(1, xref_len):
+            try:
+                pdf.xref_object(x)
+            except Exception:
+                try:
+                    pdf.update_object(x, "null")
+                    fixed += 1
+                except Exception:
+                    pass
+        # 同时针对报错信息中显式提到的对象号 (如 "186 0 R") 兜底置空
+        for m in re.findall(r"\((\d+)\s+\d+\s+R\)", str(err_msg)):
+            x = int(m)
+            if 0 < x < xref_len:
+                try:
+                    pdf.update_object(x, "null")
+                    fixed += 1
+                except Exception:
+                    pass
+        if fixed:
+            logger.warning(f"已自动修复 {fixed} 个损坏的 PDF xref 对象。")
+        return fixed
+
+    def _save_rebuilt_copy(self, pdf, target_path, deflate=True):
+        """终极兜底：将页面复制到全新 PDF 容器中再保存，彻底剥离损坏的原始 xref/结构树"""
+        clean_pdf = fitz.open()
+        try:
+            try:
+                clean_pdf.insert_pdf(pdf)
+            except Exception:
+                for i in range(len(pdf)):
+                    clean_pdf.insert_pdf(pdf, from_page=i, to_page=i)
+            try:
+                if pdf.metadata:
+                    clean_pdf.set_metadata(pdf.metadata)
+            except Exception:
+                pass
+            try:
+                toc = pdf.get_toc()
+                if toc:
+                    clean_pdf.set_toc(toc)
+            except Exception:
+                pass
+            if self.isInsertFont:
+                try:
+                    clean_pdf.subset_fonts()
+                except Exception:
+                    pass
+            try:
+                clean_pdf.save(target_path, deflate=deflate, garbage=1)
+            except Exception:
+                clean_pdf.save(target_path, deflate=deflate, garbage=0)
+        finally:
+            clean_pdf.close()
+
+    def _save_with_fallback(self, pdf, target_path, options):
+        """分级兜底保存：常规保存 -> 修复损坏 xref -> 降低 garbage -> 重建干净 PDF"""
+        try:
+            pdf.save(target_path, **options)
+            return
+        except Exception as first_err:
+            logger.warning(f"常规保存PDF失败，尝试修复 xref 后重试。 err: {first_err}")
+            deflate = options.get("deflate", False)
+            # 1. 修复损坏/悬空的 xref 对象后重试
+            self._sanitize_broken_xrefs(pdf, first_err)
+            last_err = first_err
+            retry_opts = [options]
+            if options.get("garbage", 0) > 1:
+                retry_opts.append({"deflate": deflate, "garbage": 1})
+            if options.get("garbage", 0) > 0:
+                retry_opts.append({"deflate": deflate, "garbage": 0})
+            for opt in retry_opts:
+                try:
+                    pdf.save(target_path, **opt)
+                    return
+                except Exception as e:
+                    last_err = e
+                    self._sanitize_broken_xrefs(pdf, e)
+            # 2. 若仍失败，复制到全新的 PDF 容器中重建保存
+            logger.warning(f"直接保存仍失败，尝试重建干净 PDF 容器。 err: {last_err}")
+            try:
+                self._save_rebuilt_copy(pdf, target_path, deflate=deflate)
+                return
+            except Exception as rebuild_err:
+                logger.error(f"重建保存PDF也失败: {rebuild_err}", exc_info=True)
+                raise last_err
+
     def save(self, pdf, path, **options):  # 保存并关闭 pdf 对象
         try:
-            # 尝试保存到指定路径
+            # 尝试直接保存到指定路径
             pdf.save(path, **options)
         except Exception:
-            # 保存失败，尝试保存到 ".temp" 路径
+            # 直接保存失败（可能是与源文件同名占用，或 PDF 存在损坏 xref），尝试经 ".temp" 兜底保存
             tempPath = self.outputPath + ".temp"
-            logger.warning(f"保存PDF失败。 path: {path}", exc_info=True)
+            logger.warning(f"保存PDF失败，切换至临时路径并启用容错修复。 path: {path}", exc_info=True)
             try:
-                pdf.save(tempPath, **options)
-                pdf.close()
+                self._save_with_fallback(pdf, tempPath, options)
             except Exception as e1:
                 logger.error(
                     f"保存PDF到临时路径失败。 tempPath: {tempPath}", exc_info=True
                 )
+                try:
+                    pdf.close()
+                except Exception:
+                    pass
                 raise Exception(f"[Error] Unable to save PDF to [{tempPath}]: {e1}")
-            # 已保存到 .temp 并 close 原对象，尝试替换文件
             try:
-                if os.path.exists(path):
-                    os.remove(path)
-                os.rename(tempPath, path)
+                pdf.close()
+            except Exception:
+                pass
+            # 已保存到 .temp 并 close 原对象，尝试原子替换目标文件
+            try:
+                os.replace(tempPath, path)
             except Exception as e2:
                 logger.warning(
                     f"保存PDF文件替换失败。保存到临时文件: {tempPath}", exc_info=True
                 )
-
                 raise Exception(
                     f"[Warning] Unable to save PDF: [{path}]. Exception: {e2}. Saved to temporary path: [{tempPath}]."
                 )

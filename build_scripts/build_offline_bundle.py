@@ -34,7 +34,7 @@ PYTHON_URL = (
 ARM64_PACKAGES = [
     "PySide6-Essentials==6.8.0.2",
     "shiboken6==6.8.0.2",
-    "PyMuPDF==1.25.5",
+    "PyMuPDF==1.26.7",
     "fonttools==4.59.2",
     "pillow==11.3.0",
     "psutil==7.2.2",
