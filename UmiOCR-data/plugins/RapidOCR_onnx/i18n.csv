@@ -1,0 +1,17 @@
+key,en_US,zh_TW,ja_JP,ru_RU
+RapidOCR ONNX（本地离线 / ARM64适配）,RapidOCR ONNX (Offline / ARM64),RapidOCR ONNX（本機離線 / ARM64適配）,RapidOCR ONNX（オフライン / ARM64）,RapidOCR ONNX (Офлайн / ARM64)
+线程数,CPU Threads,執行緒數,スレッド数,Потоки ЦП
+ONNX Runtime 推理线程数，建议设为物理核心数（4~8）。,ONNX Runtime inference threads (recommended 4-8).,ONNX Runtime 推論執行緒數，建議設為實體核心數（4~8）。,ONNX Runtime 推論スレッド数（推奨 4〜8）。,Количество потоков ONNX Runtime (рекомендуется 4–8).
+内存占用限制,RAM Usage Limit,記憶體佔用限制,メモリ使用制限,Лимит памяти
+值>0时启用。进程内存占用超过该值时，自动释放并重建推理引擎。,Enabled when >0. Releases engine memory when RSS exceeds this limit.,值>0時啟用。程序記憶體佔用超過該值時，自動釋放並重建推論引擎。,0より大きい場合に有効。メモリ使用量が上限を超えると解放します。,Включено при >0. Освобождает память движка при превышении лимита.
+内存闲时清理,Idle RAM Cleanup,記憶體閒置清理,アイドル時メモリ解放,Очистка при простое
+秒,sec,秒,秒,сек
+值>0时启用。引擎空闲时间超过该值时，自动释放内存，下次识别时按需重建。,Enabled when >0. Releases engine after idle timeout and reloads on demand.,值>0時啟用。引擎閒置超過該時間後自動釋放記憶體，下次辨識時按需重建。,0より大きい場合に有効。アイドル時間経過後にメモリを解放します。,Включено при >0. Освобождает память после простоя.
+文字识别（RapidOCR ONNX）,Text Recognition (RapidOCR ONNX),文字辨識（RapidOCR ONNX）,文字認識（RapidOCR ONNX）,Распознавание текста (RapidOCR ONNX)
+语言/模型库,Language / Model,語言/模型庫,言語/モデル,Язык / Модель
+纠正文本方向,Correct Text Orientation,校正文字方向,文字の向きを補正,Исправлять ориентацию текста
+启用方向分类，识别倒置（180°）文本。可能略微降低识别速度。,Enable orientation classifier for upside-down (180°) text.,啟用方向分類，辨識倒置（180°）文字。可能略微降低辨識速度。,向き分類を有効にし、上下反転テキストを認識します。,Включить классификатор ориентации (180°).
+限制图像边长,Limit Image Side Length,限制影像邊長,画像辺長制限,Ограничение размера
+（默认）,(Default),（預設）,（デフォルト）,(По умолчанию)
+无限制,Unlimited,無限制,無制限,Без ограничений
+将边长大于该值的图片进行压缩，可以提高识别速度，过大图片建议限制边长。,Downscales images larger than this value for faster OCR.,將邊長大於該值的圖片壓縮以提高辨識速度。,この値より大きい画像を縮小して認識を高速化します。,Уменьшает крупные изображения для ускорения OCR.

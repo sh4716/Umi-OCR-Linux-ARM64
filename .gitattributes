@@ -1,0 +1,8 @@
+# 确保 Linux Shell 脚本始终使用 Unix LF 换行符
+*.sh text eol=lf
+*.py text eol=lf
+*.qml text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.csv text eol=lf
+*.json text eol=lf

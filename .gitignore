@@ -1,0 +1,35 @@
+# Python 缓存与虚拟环境
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# 运行时产生的本地配置与日志
+UmiOCR-data/.settings
+UmiOCR-data/.pre_settings
+UmiOCR-data/logs/
+UmiOCR-data/temp_doc/
+UmiOCR-data/umi_temp_image.png
+UmiOCR-data/themes.json
+
+# 离线打包生成的庞大二进制文件（请通过 build_scripts/ 自动拉取，或从 Releases 下载成品）
+UmiOCR-data/.python/
+UmiOCR-data/.libs/
+UmiOCR-data/plugins/RapidOCR_onnx/models/*.onnx
+
+# 构建缓存与发行压缩包
+_build_cache/
+dist/
+build/
+*.tar.gz
+*.tar.xz
+*.zip
+*.7z
+*.sha256
+
+# 编辑器与系统临时文件
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

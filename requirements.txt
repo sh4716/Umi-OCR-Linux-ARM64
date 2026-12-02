@@ -1,0 +1,17 @@
+# Umi-OCR Kylin V10 SP1 (ARM64 / aarch64, Python 3.11, glibc >= 2.31) 依赖清单
+# 注：所有依赖均已预先离线集成至 UmiOCR-data/.python/ 中，内网环境无需执行 pip install。
+PySide6-Essentials==6.8.0.2
+shiboken6==6.8.0.2
+PyMuPDF==1.25.5
+fonttools==4.59.2
+pillow==11.3.0
+psutil==7.2.2
+pynput==1.8.2
+python-xlib==0.33
+zxing-cpp==3.1.1
+onnxruntime==1.20.1
+rapidocr==3.10.0
+opencv-python-headless==4.11.0.86
+numpy==2.2.6
+pyclipper==1.4.0
+shapely==2.1.2

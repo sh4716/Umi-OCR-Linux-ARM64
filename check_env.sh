@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# ================================================================
+# Umi-OCR 银河麒麟 ARM64 离线运行环境自检脚本
+# ================================================================
+
+set -u
+
+SCRIPT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
+PY_DIR="${SCRIPT_DIR}/UmiOCR-data/.python"
+PY_BIN="${PY_DIR}/bin/python3.11"
+PY_SITE="${PY_DIR}/lib/python3.11/site-packages"
+PYSIDE_QT_DIR="${PY_SITE}/PySide6/Qt"
+
+echo "=========================================="
+echo " Umi-OCR Kylin ARM64 离线环境自检"
+echo "=========================================="
+echo "[1] 系统信息:"
+echo "    Arch    : $(uname -m)"
+echo "    Kernel  : $(uname -r)"
+if [ -f /etc/os-release ]; then
+    grep -E '^(PRETTY_NAME|VERSION)=' /etc/os-release | sed 's/^/    /'
+fi
+echo "    glibc   : $(ldd --version 2>&1 | head -n 1)"
+echo "    DISPLAY : ${DISPLAY:-<empty>}  WAYLAND_DISPLAY: ${WAYLAND_DISPLAY:-<empty>}  SESSION: ${XDG_SESSION_TYPE:-<empty>}"
+
+unset PYTHONPATH PYTHONHOME QT_QPA_PLATFORMTHEME QT_STYLE_OVERRIDE
+export PYTHONNOUSERSITE=1
+export PYTHONUTF8=1
+export QT_PLUGIN_PATH="${PYSIDE_QT_DIR}/plugins"
+export QML_IMPORT_PATH="${PYSIDE_QT_DIR}/qml"
+export QML2_IMPORT_PATH="${PYSIDE_QT_DIR}/qml"
+export QT_QUICK_CONTROLS_STYLE="Basic"
+
+# 建立按需缺失库回退目录
+LIBS_SRC="${SCRIPT_DIR}/UmiOCR-data/.libs"
+LIBS_ACTIVE="/tmp/umi-ocr-arm64-libs-$(id -u)"
+mkdir -p "$LIBS_ACTIVE"
+rm -f "${LIBS_ACTIVE}"/*.so* 2>/dev/null || true
+LD_CACHE="$(/sbin/ldconfig -p 2>/dev/null || ldconfig -p 2>/dev/null || true)"
+MISSING_HOST=()
+if [ -d "$LIBS_SRC" ]; then
+    for f in "${LIBS_SRC}"/*.so*; do
+        [ -e "$f" ] || continue
+        base="$(basename "$f")"
+        if ! printf '%s\n' "$LD_CACHE" | grep -Fq " ${base} " \
+           && [ ! -e "/usr/lib/aarch64-linux-gnu/${base}" ] \
+           && [ ! -e "/lib/aarch64-linux-gnu/${base}" ]; then
+            ln -sf "$f" "${LIBS_ACTIVE}/${base}"
+            MISSING_HOST+=("$base")
+        fi
+    done
+fi
+export LD_LIBRARY_PATH="${PY_DIR}/lib:${PYSIDE_QT_DIR}/lib:${PY_SITE}/shiboken6:${LIBS_ACTIVE}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+
+echo ""
+echo "[2] 系统缺失库按需补齐:"
+if [ ${#MISSING_HOST[@]} -eq 0 ]; then
+    echo "    宿主系统已自带全部 XCB/辅助库，无需回退。"
+else
+    echo "    已自动挂载内置回退库: ${MISSING_HOST[*]}"
+fi
+
+echo ""
+echo "[3] 关键动态库 ldd 依赖检查:"
+for so in \
+    "${PYSIDE_QT_DIR}/plugins/platforms/libqxcb.so" \
+    "${PYSIDE_QT_DIR}/lib/libQt6XcbQpa.so.6" \
+    "${PYSIDE_QT_DIR}/lib/libQt6Quick.so.6" \
+    "${PY_SITE}/onnxruntime/capi/libonnxruntime.so."*
+do
+    [ -e "$so" ] || continue
+    miss="$(ldd "$so" 2>&1 | grep 'not found' || true)"
+    if [ -n "$miss" ]; then
+        echo "    [FAIL] $(basename "$so") 缺失依赖:"
+        echo "$miss" | sed 's/^/      /'
+    else
+        echo "    [OK]   $(basename "$so")"
+    fi
+done
+
+echo ""
+echo "[4] Python 模块与离线 OCR 模型加载测试:"
+"$PY_BIN" - <<'PYEOF'
+import os, sys, site
+import PySide6
+from PySide6 import QtCore, QtGui, QtWidgets, QtQml, QtQuick
+import fitz, PIL, psutil, fontTools, zxingcpp, onnxruntime, rapidocr, cv2, numpy
+print(f"    Python      : {sys.version.split()[0]}")
+print(f"    PySide6     : {PySide6.__version__} (Qt {QtCore.qVersion()})")
+print(f"    ONNXRuntime : {onnxruntime.__version__} (providers={onnxruntime.get_available_providers()})")
+print(f"    PyMuPDF     : {fitz.__doc__.splitlines()[0] if fitz.__doc__ else 'OK'}")
+print(f"    OpenCV      : {cv2.__version__}")
+print(f"    zxing-cpp   : OK")
+
+# 测试离线模型初始化（不联网）
+umi_data = os.path.join(os.getcwd(), "UmiOCR-data")
+models_dir = os.path.join(umi_data, "plugins", "RapidOCR_onnx", "models")
+from rapidocr import RapidOCR, EngineType
+eng = RapidOCR(params={
+    "Global.use_det": True,
+    "Global.use_cls": True,
+    "Global.use_rec": True,
+    "Global.log_level": "error",
+    "Global.model_root_dir": models_dir,
+    "EngineConfig.onnxruntime.intra_op_num_threads": 4,
+    "EngineConfig.onnxruntime.enable_cpu_mem_arena": False,
+    "Det.engine_type": EngineType.ONNXRUNTIME,
+    "Det.model_path": os.path.join(models_dir, "ch_PP-OCRv5_det_mobile.onnx"),
+    "Cls.engine_type": EngineType.ONNXRUNTIME,
+    "Cls.model_path": os.path.join(models_dir, "ch_ppocr_mobile_v2.0_cls_mobile.onnx"),
+    "Rec.engine_type": EngineType.ONNXRUNTIME,
+    "Rec.model_path": os.path.join(models_dir, "ch_PP-OCRv5_rec_mobile.onnx"),
+})
+img = numpy.full((120, 400, 3), 255, dtype=numpy.uint8)
+cv2.putText(img, "KYLIN ARM64 OK", (20, 75), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 0, 0), 3)
+res = eng(img)
+txts = list(res.txts) if res and res.txts else []
+print(f"    Offline OCR : {txts}")
+assert txts and "KYLIN" in " ".join(txts).upper(), f"Unexpected OCR output: {txts}"
+print("    [ALL CHECKS PASSED]")
+PYEOF
