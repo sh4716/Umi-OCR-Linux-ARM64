@@ -71,6 +71,7 @@ SKIP_WHEELS_PREFIX = ("pyreadline3-", "colorama-", "PySide6-6.8.0.2-")
 SKIP_SRC_NAMES = {
     ".git",
     ".gitignore",
+    ".gitattributes",
     "_build_cache",
     "dist",
     "build",

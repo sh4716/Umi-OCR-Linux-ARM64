@@ -92,6 +92,15 @@ Item {
             }
         }
 
+        // 左：选项栏圆角遮罩（须为 TabBar 的兄弟节点，避免被 Container/TabBar 吞掉导致二级菜单不可见）
+        Rectangle {
+            id: tabBarMask
+            anchors.fill: bar
+            radius: size_.btnRadius
+            visible: false
+            layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
+        }
+
         // 左：选项栏
         TabBar {
             id: bar
@@ -160,13 +169,6 @@ Item {
             }
             
             // 内圆角裁切
-            Rectangle {
-                id: tabBarMask
-                anchors.fill: parent
-                radius: size_.btnRadius
-                visible: false
-                layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
-            }
             layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
             layer.effect: MultiEffect {
                 maskEnabled: true

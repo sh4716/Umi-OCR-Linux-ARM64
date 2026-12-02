@@ -115,8 +115,19 @@ Window {
             height: 500
             property alias mainWidth: mainContainer.width
             onMainWidthChanged: { // 主窗恢复显示时，再让内容挂回主窗
-                if(mainUI.parent !== mainContainer)
+                if(mainUI.parent !== mainContainer) {
                     mainUI.parent = mainContainer
+                    mainUIMask.parent = mainContainer
+                }
+            }
+
+            // 裁切子元素，并应用圆角（Qt6 MultiEffect，须为 mainUI 的兄弟节点）
+            Rectangle {
+                id: mainUIMask
+                anchors.fill: mainUI
+                radius: size_.windowRadius
+                visible: false
+                layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
             }
 
             // 主窗口的内容
@@ -131,14 +142,6 @@ Window {
                 // 标签视图
                 TabView_ { }
 
-                // 裁切子元素，并应用圆角（Qt6 MultiEffect）
-                Rectangle {
-                    id: mainUIMask
-                    anchors.fill: parent
-                    radius: size_.windowRadius
-                    visible: false
-                    layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
-                }
                 layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
                 layer.effect: MultiEffect {
                     maskEnabled: true

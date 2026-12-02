@@ -229,6 +229,15 @@ Item {
 
     // ========================= 【布局】 =========================
 
+    // 内圆角裁切遮罩（须为 tableArea 的兄弟节点）
+    Rectangle {
+        id: tableMask
+        anchors.fill: tableArea
+        radius: size_.btnRadius
+        visible: false
+        layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
+    }
+
     // 表格区域
     Rectangle {
         id: tableArea
@@ -401,13 +410,6 @@ Item {
         }
 
         // 内圆角裁切
-        Rectangle {
-            id: tableMask
-            anchors.fill: parent
-            radius: size_.btnRadius
-            visible: false
-            layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
-        }
         layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
         layer.effect: MultiEffect {
             maskEnabled: true

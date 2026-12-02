@@ -50,12 +50,22 @@ Rectangle {
     // ===========================================================
 
     width: size_.line * 25
-    height: childrenRect.height
+    height: msgColumn.height
     color: theme.bgColor
     radius: qmlapp.enabledEffect ? size_.panelRadius : 0
 
+    // 内圆角裁切遮罩（须为 msgColumn 的兄弟节点，不能放在 Column 内部）
+    Rectangle {
+        id: msgMask
+        anchors.fill: msgColumn
+        radius: msgRoot.radius
+        visible: false
+        layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
+    }
+
     // 列布局
     Column {
+        id: msgColumn
         anchors.left: parent.left
         anchors.right: parent.right
         spacing: size_.spacing
@@ -184,13 +194,6 @@ Rectangle {
             }
         }
         // 内圆角裁切
-        Rectangle {
-            id: msgMask
-            anchors.fill: parent
-            radius: msgRoot.radius
-            visible: false
-            layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
-        }
         layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
         layer.effect: MultiEffect {
             maskEnabled: true
