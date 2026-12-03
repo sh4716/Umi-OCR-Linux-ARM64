@@ -16,6 +16,7 @@ UmiOCR-data/themes.json
 # 离线打包生成的庞大二进制文件（请通过 build_scripts/ 自动拉取，或从 Releases 下载成品）
 UmiOCR-data/.python/
 UmiOCR-data/.libs/
+UmiOCR-data/.libs_cpp/
 UmiOCR-data/plugins/RapidOCR_onnx/models/*.onnx
 
 # 构建缓存与发行压缩包
