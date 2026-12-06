@@ -179,3 +179,11 @@ python3 UmiOCR-data/main_linux.py
 - 衷心感谢原作者 [hiroi-sora](https://github.com/hiroi-sora) 开源的 [Umi-OCR](https://github.com/hiroi-sora/Umi-OCR)！
 - 感谢 [RapidAI/RapidOCR](https://github.com/RapidAI/RapidOCR)、[ONNX Runtime](https://github.com/microsoft/onnxruntime)、[Qt for Python (PySide6)](https://www.qt.io/qt-for-python)、[conda-forge](https://conda-forge.org/) 及 [astral-sh/python-build-standalone](https://github.com/astral-sh/python-build-standalone)。
 - 本项目沿用原版 **MIT License**，详见 [LICENSE](LICENSE)。
+
+## 关注更新与更多离线工具
+
+Umi-OCR Linux ARM64 离线适配版由微信公众号「离线工具箱」基于 MIT 开源项目 `hiroi-sora/Umi-OCR` 持续本地化维护。欢迎微信扫码关注，获取后续版本更新、完整教程与更多精选离线本地工具：
+
+<p align="center">
+  <img src="docs/images/wechat_qrcode.png" width="200" alt="微信公众号：离线工具箱" />
+</p>
