@@ -1,0 +1,145 @@
+name: ARM64 离线包构建与断网自检
+
+on:
+  # 方式 1：在网页 Actions 页面手动点击按钮随时测试（最推荐）
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "选择要构建并测试的版本"
+        required: true
+        default: "both"
+        type: choice
+        options:
+          - both
+          - uos
+          - kylin
+
+  # 方式 2（可选）：如果想以后每次推送代码到 main 都自动跑，把下面 4 行前面的 # 删掉即可
+  # push:
+  #   branches: [ "main" ]
+  #   paths-ignore:
+  #     - "**.md"
+  #     - "docs/**"
+
+jobs:
+  build-and-test:
+    # GitHub 对公开仓库免费提供的原生 ARM64 (aarch64) 服务器
+    runs-on: ubuntu-24.04-arm
+
+    steps:
+      - name: 1. 拉取仓库代码
+        uses: actions/checkout@v4
+
+      - name: 2. 确认当前云主机架构
+        run: uname -a
+
+      - name: 3. 配置 Python 3.11 与打包依赖
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 4. 安装 zstandard（UOS 打包需要）
+        run: python -m pip install --upgrade pip zstandard
+
+      - name: 5. 缓存下载的离线依赖（加速后续测试）
+        uses: actions/cache@v4
+        with:
+          path: _build_cache
+          key: arm64-build-cache-v1-${{ hashFiles('build_scripts/*.py') }}
+          restore-keys: |
+            arm64-build-cache-v1-
+
+      # ==================== 统信 UOS 通用版构建与测试 ====================
+      - name: 6. 构建并审计 UOS ARM64 通用离线包
+        if: ${{ inputs.target == 'both' || inputs.target == 'uos' || github.event_name != 'workflow_dispatch' }}
+        run: |
+          python build_scripts/build_uos_arm64_bundle.py
+          python build_scripts/audit_uos_tarball.py dist/Umi-OCR_UOS_ARM64.tar.gz
+
+      - name: 7. 在 Debian 10 (glibc 2.28，模拟 UOS 20) 断网容器中实测 UOS 通用包
+        if: ${{ inputs.target == 'both' || inputs.target == 'uos' || github.event_name != 'workflow_dispatch' }}
+        run: |
+          # 制作只含基础桌面库（不含 libxcb-cursor 等缺失库）的 Debian 10 ARM64 测试环境
+          docker build -t umi-test-uos20 - <<'EOF'
+          FROM debian:10
+          ENV DEBIAN_FRONTEND=noninteractive
+          RUN printf 'deb http://archive.debian.org/debian buster main\n' > /etc/apt/sources.list && \
+              apt-get -o Acquire::Check-Valid-Until=false update && \
+              apt-get install -y --no-install-recommends \
+              libgl1 libegl1 libglib2.0-0 libdbus-1-3 libfontconfig1 libfreetype6 \
+              libharfbuzz0b libpng16-16 libx11-6 libx11-xcb1 libxext6 libsm6 libice6 \
+              libxcb1 libxcb-glx0 libxcb-randr0 libxcb-render0 libxcb-shape0 \
+              libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb-xkb1 && \
+              rm -rf /var/lib/apt/lists/*
+          EOF
+
+          # --network none：强制 100% 断网，解压并运行 check_env.sh + 无头服务冒烟测试
+          docker run --rm --network none -v "$PWD/dist:/dist:ro" umi-test-uos20 bash -eo pipefail -c '
+            mkdir -p /tmp/test && tar -xzf /dist/Umi-OCR_UOS_ARM64.tar.gz -C /tmp/test
+            cd /tmp/test/Umi-OCR_UOS_ARM64
+            ./check_env.sh 2>&1 | tee /tmp/check.log
+            ! grep -q "\[FAIL\]" /tmp/check.log
+
+            # 启动无头 HTTP 服务并验证 1224 端口可用
+            HEADLESS=true ./umi-ocr.sh >/tmp/umi.log 2>&1 &
+            PID=$!
+            ./UmiOCR-data/.python/bin/python3.11 - <<"PYEOF"
+          import time, urllib.request
+          for i in range(30):
+              try:
+                  res = urllib.request.urlopen("http://127.0.0.1:1224/umiocr", timeout=2).read().decode()
+                  print("HTTP /umiocr OK:", res)
+                  assert "Umi-OCR" in res
+                  break
+              except Exception as e:
+                  time.sleep(1)
+          else:
+              raise SystemExit("Umi-OCR headless HTTP server failed to start!")
+          PYEOF
+            kill "$PID" 2>/dev/null || true
+          '
+
+      # ==================== 银河麒麟 V10 SP1 专版构建与测试 ====================
+      - name: 8. 构建并审计银河麒麟 V10 SP1 ARM64 离线包
+        if: ${{ inputs.target == 'both' || inputs.target == 'kylin' || github.event_name != 'workflow_dispatch' }}
+        run: |
+          python build_scripts/build_offline_bundle.py
+          python build_scripts/audit_tarball.py dist/Umi-OCR_Kylin_V10SP1_ARM64.tar.gz
+
+      - name: 9. 在 Ubuntu 20.04 (glibc 2.31，模拟麒麟 V10 SP1) 断网容器中实测麒麟专版
+        if: ${{ inputs.target == 'both' || inputs.target == 'kylin' || github.event_name != 'workflow_dispatch' }}
+        run: |
+          docker build -t umi-test-kylin - <<'EOF'
+          FROM ubuntu:20.04
+          ENV DEBIAN_FRONTEND=noninteractive
+          RUN apt-get update && apt-get install -y --no-install-recommends \
+              libgl1 libegl1 libglib2.0-0 libdbus-1-3 libfontconfig1 libfreetype6 \
+              libharfbuzz0b libpng16-16 libx11-6 libx11-xcb1 libxext6 libsm6 libice6 \
+              libxcb1 libxcb-glx0 libxcb-randr0 libxcb-render0 libxcb-shape0 \
+              libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb-xkb1 libxkbcommon0 && \
+              rm -rf /var/lib/apt/lists/*
+          EOF
+
+          docker run --rm --network none -v "$PWD/dist:/dist:ro" umi-test-kylin bash -eo pipefail -c '
+            mkdir -p /tmp/test && tar -xzf /dist/Umi-OCR_Kylin_V10SP1_ARM64.tar.gz -C /tmp/test
+            cd /tmp/test/Umi-OCR_Kylin_ARM64
+            ./check_env.sh 2>&1 | tee /tmp/check.log
+            ! grep -q "\[FAIL\]" /tmp/check.log
+
+            HEADLESS=true ./umi-ocr.sh >/tmp/umi.log 2>&1 &
+            PID=$!
+            ./UmiOCR-data/.python/bin/python3.11 - <<"PYEOF"
+          import time, urllib.request
+          for i in range(30):
+              try:
+                  res = urllib.request.urlopen("http://127.0.0.1:1224/umiocr", timeout=2).read().decode()
+                  print("HTTP /umiocr OK:", res)
+                  assert "Umi-OCR" in res
+                  break
+              except Exception as e:
+                  time.sleep(1)
+          else:
+              raise SystemExit("Umi-OCR headless HTTP server failed to start!")
+          PYEOF
+            kill "$PID" 2>/dev/null || true
+          '
