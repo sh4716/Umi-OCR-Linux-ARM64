@@ -84,16 +84,21 @@ jobs:
             HEADLESS=true ./umi-ocr.sh >/tmp/umi.log 2>&1 &
             PID=$!
             ./UmiOCR-data/.python/bin/python3.11 - <<"PYEOF"
-          import time, urllib.request
+          import json, time, urllib.request
           for i in range(30):
               try:
                   res = urllib.request.urlopen("http://127.0.0.1:1224/umiocr", timeout=2).read().decode()
                   print("HTTP /umiocr OK:", res)
                   assert "Umi-OCR" in res
+                  opts = json.loads(urllib.request.urlopen("http://127.0.0.1:1224/api/ocr/get_options", timeout=5).read().decode())
+                  print("HTTP /api/ocr/get_options keys:", list(opts.keys())[:5])
+                  assert opts
                   break
-              except Exception as e:
+              except Exception:
                   time.sleep(1)
           else:
+              print("=== /tmp/umi.log ===")
+              print(open("/tmp/umi.log", errors="replace").read())
               raise SystemExit("Umi-OCR headless HTTP server failed to start!")
           PYEOF
             kill "$PID" 2>/dev/null || true
@@ -129,16 +134,21 @@ jobs:
             HEADLESS=true ./umi-ocr.sh >/tmp/umi.log 2>&1 &
             PID=$!
             ./UmiOCR-data/.python/bin/python3.11 - <<"PYEOF"
-          import time, urllib.request
+          import json, time, urllib.request
           for i in range(30):
               try:
                   res = urllib.request.urlopen("http://127.0.0.1:1224/umiocr", timeout=2).read().decode()
                   print("HTTP /umiocr OK:", res)
                   assert "Umi-OCR" in res
+                  opts = json.loads(urllib.request.urlopen("http://127.0.0.1:1224/api/ocr/get_options", timeout=5).read().decode())
+                  print("HTTP /api/ocr/get_options keys:", list(opts.keys())[:5])
+                  assert opts
                   break
-              except Exception as e:
+              except Exception:
                   time.sleep(1)
           else:
+              print("=== /tmp/umi.log ===")
+              print(open("/tmp/umi.log", errors="replace").read())
               raise SystemExit("Umi-OCR headless HTTP server failed to start!")
           PYEOF
             kill "$PID" 2>/dev/null || true

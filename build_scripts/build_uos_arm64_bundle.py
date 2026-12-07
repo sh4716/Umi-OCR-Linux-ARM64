@@ -46,7 +46,6 @@ ARM64_NON_QT_PACKAGES = [
     "fonttools==4.59.2",
     "pillow==11.3.0",
     "psutil==7.2.2",
-    "pynput==1.8.2",
     "python-xlib==0.33",
     "zxing-cpp==3.1.1",
     "onnxruntime==1.20.1",
@@ -55,6 +54,12 @@ ARM64_NON_QT_PACKAGES = [
     "numpy==2.2.6",
     "pyclipper==1.4.0",
     "shapely==2.1.2",
+]
+
+# Pure-Python packages downloaded with --no-deps so Linux build hosts do not fail
+# resolving pynput's source-only evdev>=1.3 marker (X11 desktops use python-xlib + six).
+ARM64_NO_DEPS_PACKAGES = [
+    "pynput==1.8.2",
 ]
 
 REQUIRED_WHEEL_PREFIXES = (
@@ -210,6 +215,7 @@ KEEP_QT6_TRANSLATION_PREFIXES = (
 
 SKIP_SRC_NAMES = {
     ".git",
+    ".github",
     ".gitignore",
     ".gitattributes",
     "_build_cache",
@@ -258,7 +264,8 @@ def decompress_zstd(data: bytes) -> bytes:
     try:
         import zstandard  # pip install zstandard
 
-        return zstandard.ZstdDecompressor().decompress(data)
+        with zstandard.ZstdDecompressor().stream_reader(io.BytesIO(data)) as reader:
+            return reader.read()
     except ImportError:
         pass
     proc = subprocess.run(["zstd", "-dc"], input=data, capture_output=True, check=True)
@@ -407,6 +414,20 @@ def fetch_dependencies():
             *ARM64_NON_QT_PACKAGES,
         ]
         subprocess.run(cmd, check=True)
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pip",
+                "download",
+                "--dest",
+                wheels_dir,
+                "--no-deps",
+                "--only-binary=:all:",
+                *ARM64_NO_DEPS_PACKAGES,
+            ],
+            check=True,
+        )
     else:
         print(f"  Reusing cached wheels in {wheels_dir}")
 

@@ -38,7 +38,6 @@ ARM64_PACKAGES = [
     "fonttools==4.59.2",
     "pillow==11.3.0",
     "psutil==7.2.2",
-    "pynput==1.8.2",
     "python-xlib==0.33",
     "zxing-cpp==3.1.1",
     "onnxruntime==1.20.1",
@@ -47,6 +46,12 @@ ARM64_PACKAGES = [
     "numpy==2.2.6",
     "pyclipper==1.4.0",
     "shapely==2.1.2",
+]
+
+# Pure-Python packages downloaded with --no-deps so Linux build hosts do not fail
+# resolving pynput's source-only evdev>=1.3 marker (X11 desktops use python-xlib + six).
+ARM64_NO_DEPS_PACKAGES = [
+    "pynput==1.8.2",
 ]
 
 FOCAL_DEB_MIRRORS = [
@@ -70,12 +75,14 @@ FOCAL_DEBS = [
 SKIP_WHEELS_PREFIX = ("pyreadline3-", "colorama-", "PySide6-6.8.0.2-")
 SKIP_SRC_NAMES = {
     ".git",
+    ".github",
     ".gitignore",
     ".gitattributes",
     "_build_cache",
     "dist",
     "build",
     "build_scripts",
+    "uos_arm64",
     "__pycache__",
     ".settings",
     ".pre_settings",
@@ -148,6 +155,20 @@ def fetch_dependencies():
         *ARM64_PACKAGES,
     ]
     subprocess.run(cmd, check=True)
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "download",
+            "--dest",
+            wheels_dir,
+            "--no-deps",
+            "--only-binary=:all:",
+            *ARM64_NO_DEPS_PACKAGES,
+        ],
+        check=True,
+    )
 
     print("[Step 4/4] Downloading Ubuntu 20.04 focal ARM64 XCB helper .debs...", flush=True)
     for rel in FOCAL_DEBS:
