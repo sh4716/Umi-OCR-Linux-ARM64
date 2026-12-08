@@ -6,6 +6,24 @@
 
 ---
 
+## 🖥️ 实机运行效果
+
+以下为**银河麒麟桌面操作系统 V10 SP1 2503（飞腾 Phytium D3000M / 16GB / UKUI）**断网离线环境实机运行截图：
+
+<p align="center">
+  <img src="docs/images/kylin_v10_home.png" alt="银河麒麟 V10 SP1（飞腾 D3000M）实机运行 Umi-OCR v2.1.5 主界面" width="92%" />
+  <br />
+  <sub>银河麒麟 V10 SP1（飞腾 D3000M / 16GB）实机启动与主界面</sub>
+</p>
+
+<p align="center">
+  <img src="docs/images/kylin_v10_screenshot_ocr.png" alt="银河麒麟 V10 SP1 实机离线截图 OCR 识别效果" width="92%" />
+  <br />
+  <sub>实机纯离线截图 OCR 识别效果（本地 ONNX 推理，耗时 2.07s / 置信度 0.97）</sub>
+</p>
+
+---
+
 ## ✨ 核心特性
 
 - **双路线全覆盖，一套源码零侵入复用**：
@@ -154,6 +172,14 @@ python3 UmiOCR-data/main_linux.py
 | ELF 二进制审计 | 364 个 `EM_AARCH64`，最高 `GLIBC_2.30` / `GLIBCXX_3.4.28` | 254 个 `EM_AARCH64`，全包最高 **`GLIBC_2.27`**（Qt6/PySide6 最高 **`GLIBC_2.17`**） |
 | `DT_NEEDED` 与软链接 | 全部通过，10/10 ONNX 模型 SHA256 校验通过 | 未解析依赖 **0**、失效软链接 **0**、10/10 ONNX 模型 SHA256 校验通过 |
 | 功能清单 | 截图 OCR、粘贴 OCR、批量 OCR、双层 PDF 导出、二维码、HTTP API、CLI | 与麒麟版共享同一套 `UmiOCR-data/` 源码与全部功能 |
+
+#### 离线环境一键自检实测输出（`./check_env.sh`）
+
+<p align="center">
+  <img src="docs/images/kylin_v10_check_env.png" alt="银河麒麟 V10 SP1 ARM64 离线环境自检全部通过" width="92%" />
+  <br />
+  <sub>飞腾 ARM64（aarch64）实机运行 <code>./check_env.sh</code>：动态库依赖、Qt6/PySide6、ONNXRuntime 与离线 OCR 推理全部通过</sub>
+</p>
 
 ---
 
