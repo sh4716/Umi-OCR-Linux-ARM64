@@ -182,7 +182,7 @@ python3 UmiOCR-data/main_linux.py
 
 ## 关注更新与更多离线工具
 
-Umi-OCR Linux ARM64 离线适配版由微信公众号「离线工具箱」基于 MIT 开源项目 `hiroi-sora/Umi-OCR` 持续本地化维护。欢迎微信扫码关注，获取后续版本更新、完整教程与更多精选离线本地工具：
+Umi-OCR Linux ARM64 离线适配版由微信公众号「老沈折腾记」基于 MIT 开源项目 `hiroi-sora/Umi-OCR` 持续本地化维护。欢迎微信扫码关注，获取后续版本更新、完整教程与更多精选离线本地工具：
 
 <p align="center">
   <img src="docs/images/wechat_qrcode.png" width="200" alt="微信公众号：离线工具箱" />
